@@ -1,0 +1,25 @@
+{
+  "name": "bumblebee-echo-garden",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "BUMBLEBEE — ECHO GARDEN: a 3D aerial racer whose world remembers every race.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/outfit": "^5.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}
