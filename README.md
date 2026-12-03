@@ -1,6 +1,6 @@
 # 🐝 Bumblebee — Echo Garden
 
-### ▶ [Play it in your browser](https://arjunreddy91100.github.io/bumblebee-echo-garden/)
+### ▶ [Play it in your browser](https://bumblebee-echo-garden.vercel.app/)
 
 No install, no account. Plays on a laptop with a keyboard, or on a phone or tablet with touch (turn it sideways).
 
