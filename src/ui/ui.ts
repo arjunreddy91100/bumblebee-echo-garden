@@ -23,6 +23,8 @@ export interface ResultsData {
 export interface MapDot { x: number; z: number; color: string; r: number }
 
 const hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');
+/** Shown on touch screens held upright (CSS hides it in landscape). */
+const ROTATE_HINT = '<div class="rotate-hint only-touch">Turn your phone sideways for the best view</div>';
 const svg = (d: string, extra = ''): string =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 const ICON: Record<string, string> = {
@@ -76,10 +78,10 @@ export class UI {
         <div class="hud-bottom">
           <div class="speed" data-h="speedbox"><b data-h="speed">0</b><span>WINGBEATS / S</span></div>
           <div class="meters">
-            <div class="meter-label"><span>Drift charge</span><span>hold <kbd>Space</kbd> + steer</span></div>
+            <div class="meter-label"><span>Drift charge</span><span class="only-kb">hold <kbd>Space</kbd> + steer</span></div>
             <div class="bar drift" data-h="driftbox"><i data-h="drift"></i><span class="tick" style="left:27.5%"></span><span class="tick" style="left:60%"></span></div>
             <div class="bar nectar" data-h="nectarbox"><i data-h="nectar"></i><span class="tick" style="left:34%"></span><span class="tick" style="left:68%"></span></div>
-            <div class="meter-label"><span>Nectar</span><span><kbd>F</kbd> boost</span></div>
+            <div class="meter-label"><span>Nectar</span><span class="only-kb"><kbd>F</kbd> boost</span></div>
           </div>
           <div class="ghost-chips" data-h="ghosts"></div>
         </div>
@@ -109,6 +111,7 @@ export class UI {
       this.on.input(t.dataset.in, t.type === 'checkbox' ? t.checked : t.type === 'range' ? Number(t.value) : t.value);
     });
     root.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return; // a tap is not a hover; it already clicks
       const t = (e.target as HTMLElement).closest('button');
       const from = (e.relatedTarget as HTMLElement | null)?.closest?.('button');
       if (t && t !== from) this.on.act('hover');
@@ -149,8 +152,9 @@ export class UI {
         <h1>Bumblebee</h1>
         <div class="sub">ECHO GARDEN</div>
       </div>
-      <div class="press">Press any key</div>
-      <div class="foot">Every race leaves a mark · every mesh, texture and sound is generated in code</div>`);
+      <div class="press"><span class="only-kb">Press any key</span><span class="only-touch">Tap to start</span></div>
+      <div class="foot">Every race leaves a mark · every mesh, texture and sound is generated in code</div>
+      ${ROTATE_HINT}`);
   }
 
   menu(d: { gen: number; best: number | null; ghosts: number; races: number; tutorialDone: boolean; mode: Mode }): void {
@@ -175,7 +179,8 @@ export class UI {
           <div class="stat"><label>Races flown</label><b>${d.races}</b></div>
           <div class="stat"><label>Garden</label><b>Gen ${d.gen}</b></div>
         </div>
-      </div>`);
+      </div>
+      ${ROTATE_HINT}`);
   }
 
   modes(d: { gen: number; bestEcho: number | null; bestPure: number | null }): void {
@@ -202,13 +207,20 @@ export class UI {
   }
 
   private keysHtml(): string {
-    return `<div class="keys">
+    return `<div class="keys only-kb">
       <div><kbd>W</kbd></div><div>Fly forward &nbsp;·&nbsp; <kbd>S</kbd> brake</div>
       <div><kbd>A</kbd><kbd>D</kbd></div><div>Steer (or <kbd>←</kbd><kbd>→</kbd>)</div>
       <div><kbd>↑</kbd><kbd>↓</kbd></div><div>Climb / dive (or <kbd>E</kbd><kbd>Q</kbd>)</div>
       <div><kbd>Space</kbd></div><div>Hold while steering to drift — release for a pollen turbo</div>
       <div><kbd>F</kbd></div><div>Burn nectar to boost (or <kbd>Shift</kbd>)</div>
       <div><kbd>R</kbd></div><div>Instant restart &nbsp;·&nbsp; <kbd>G</kbd> ghosts on/off &nbsp;·&nbsp; <kbd>Esc</kbd> pause</div>
+    </div>
+    <div class="keys only-touch">
+      <div><span class="pill">Left stick</span></div><div>Drag left and right to steer, up to climb, down to dive</div>
+      <div><span class="pill">Drift</span></div><div>Hold while steering to slide — let go for a pollen turbo</div>
+      <div><span class="pill">Boost</span></div><div>Burn nectar for a burst of speed</div>
+      <div><span class="pill">Brake</span></div><div>Slow down. Your bee flies forward by itself</div>
+      <div><span class="pill">❚❚</span></div><div>Pause, restart or leave the race</div>
     </div>`;
   }
 
@@ -304,7 +316,7 @@ export class UI {
           <div class="field"><div>Effects</div>${rng('sfx')}</div>
           <div class="field"><div>&nbsp;</div><span class="muted" style="font-size:12.5px">All sound is synthesised live</span></div>
           <h4>Controls</h4>
-          <div class="field"><div>Auto-accelerate<small>Fly forward without holding W</small></div>${sw('autoThrottle')}</div>
+          <div class="field only-kb"><div>Auto-accelerate<small>Fly forward without holding W</small></div>${sw('autoThrottle')}</div>
           <div class="field"><div>Invert climb / dive</div>${sw('invertY')}</div>
         </div>
         ${this.keysHtml()}
@@ -416,6 +428,7 @@ export class UI {
   caption(title: string | null, sub = '', badge = ''): void {
     if (title === null) { this.dock.innerHTML = ''; return; }
     this.dock.innerHTML = `<div class="bars"></div>
+      <button class="btn small skip" data-act="endShowcase">Exit <kbd>Esc</kbd></button>
       ${badge ? `<div class="chip sample-badge"><i></i><span>${badge}</span></div>` : ''}
       <div class="caption"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
   }

@@ -58,8 +58,11 @@ export class Stage {
     this.gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'unknown';
     const software = /swiftshader|llvmpipe|software|basic render/i.test(this.gpu);
     const integrated = /intel|iris|uhd|hd graphics|mali|adreno|apple gpu/i.test(this.gpu) && !/arc\b/i.test(this.gpu);
-    this.level = quality === 'auto' ? (software ? 'low' : integrated ? 'medium' : 'high') : quality;
-    this.spec = QUALITY[this.level];
+    // Phones: a small screen you touch. They get the light garden (smaller textures, no MSAA) to stay
+    // inside mobile memory limits, but may render a little sharper; adaptive resolution backs off if needed.
+    const phone = window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    this.level = quality === 'auto' ? (software || phone ? 'low' : integrated ? 'medium' : 'high') : quality;
+    this.spec = phone && this.level === 'low' ? { ...QUALITY.low, maxPixelRatio: 1.5 } : QUALITY[this.level];
 
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -233,8 +236,12 @@ export class CameraRig {
     }
     this.cam.lookAt(this.look);
     this.cam.rotateZ(this.roll);
-    if (Math.abs(this.cam.fov - this.fov) > 0.01) {
-      this.cam.fov = this.fov;
+    // The field of view is vertical. On a screen held upright that leaves a narrow slit of
+    // garden either side of the bee, so widen it (within reason) as the screen gets taller.
+    const a = this.cam.aspect;
+    const view = a < 1 ? this.fov * Math.min(1.4, 1 / Math.sqrt(a)) : this.fov;
+    if (Math.abs(this.cam.fov - view) > 0.01) {
+      this.cam.fov = view;
       this.cam.updateProjectionMatrix();
     }
   }

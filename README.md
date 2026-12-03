@@ -2,7 +2,7 @@
 
 ### ▶ [Play it in your browser](https://arjunreddy91100.github.io/bumblebee-echo-garden/)
 
-No install, no account. Best on a laptop or desktop with a keyboard, in Chrome or Edge.
+No install, no account. Plays on a laptop with a keyboard, or on a phone or tablet with touch (turn it sideways).
 
 ![Racing through the garden with four ghosts of earlier runs](docs/screenshots/race.jpg)
 
@@ -76,6 +76,16 @@ The full account — decisions, tests, measurements, and a plain list of what wa
 | `G` | Ghosts on / off |
 | `Esc` / `P` | Pause |
 
+On a phone or tablet the bee flies forward on its own:
+
+| Touch | Action |
+|---|---|
+| Left stick (drag anywhere on the left) | Steer left/right, climb up, dive down |
+| **Drift** (hold, while steering) | Pollen drift — release for a turbo |
+| **Boost** | Burn nectar to boost |
+| **Brake** | Slow down |
+| ❚❚ | Pause, restart, menu |
+
 **Modes:** *Echo Garden* (the world evolves between races), *Pure Time Trial* (the
 pristine garden, frozen, for fair times), *Flight school* (a one-minute tutorial),
 *Garden memory* (scrub a timeline of your garden, with a before/after split) and
@@ -140,7 +150,9 @@ brief by me.
 ## Honest limitations
 
 No person had play-tested the feel when this was published, the audio was never
-checked by ear, and only Chromium was tested. Keyboard only — no touch or gamepad.
+checked by ear, and only Chromium was tested. Touch controls were tested in a
+phone-sized browser emulator and then played on one real phone; other phones and
+browsers have not been tried. No gamepad.
 Details in the [development log](DEVELOPMENT_LOG.md).
 
 ## License

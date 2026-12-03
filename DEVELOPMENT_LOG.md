@@ -175,11 +175,13 @@ counter reading taken there would have been meaningless, and I am not reporting 
 
 ## 9. Known limitations
 
-- Keyboard only. No gamepad, touch or mobile layout.
+- No gamepad. Touch controls and a phone layout were added later (see section 13); they have
+  been played on one real phone only.
 - One track.
 - Sunflowers are rigid (heads and stems re-aim between races but do not sway in the wind).
 - Chunk culling uses padded spheres; a shadow from a plant just outside the view can pop.
-- The HUD is laid out for landscape windows; in a narrow portrait window elements overlap.
+- The game is designed for landscape. Upright phones get a wider camera and a stacked HUD,
+  plus a hint to turn the phone sideways.
 - Ghost recordings are faithful but ghosts are not re-simulated, so a ghost recorded when
   the Lily Gate was open will fly through it even if it has since closed.
 - The world builds synchronously at start-up (several seconds on this machine) behind a loading screen.
@@ -222,3 +224,24 @@ raced yourself — the showcase's data is labelled as sample data for a reason.
 | Gameplay | 6 / 10, unproven | Every system works and the strategy loop is sound on paper. It has never been played by a person, so feel is a guess. |
 | Performance | 7 / 10 | ~12 ms per frame at 720p on integrated graphics, measured. Not confirmed as a sustained on-screen 60 fps; 1080p will rely on the adaptive scaler. |
 | Autonomy | 8 / 10 | Designed, built, tested and debugged without human design input. Needed three restarts after interruptions, and could not listen to its own audio or watch its own motion. |
+
+## 13. Phone and tablet support (added after release, 3 December 2026)
+
+Phones could not play: the title screen waited for a key press, and racing needed a keyboard.
+
+| Change | Detail |
+|---|---|
+| Touch controls | Left half: a floating stick (left/right steers, up/down climbs and dives; a wider vertical dead zone so hard steering does not also climb). Right side: Boost, Drift (hold) and Brake. A pause button. The bee flies forward on its own while these show. |
+| Tap to start | A tap or click on the title, or at the end of the showcase, does what a key press does. The showcase has an Exit button. |
+| Touch wording | Title, tutorial, pause and settings show touch instructions instead of keys. The page switches to touch mode on a touch and back on a game key, so touch laptops work both ways. |
+| Phone layout | Compact menu, panels and HUD for short landscape screens and narrow portrait ones; long panels keep their buttons pinned at the bottom. Safe-area insets for notched phones. |
+| Phone graphics | Phones default to the light garden (2K textures, no MSAA) at up to 1.5× resolution, and adaptive resolution backs off from there. |
+| Full screen | On Android Chrome, the first tap on the title goes full screen and locks landscape. iPhone Safari does not allow this. |
+| Pause on leave | Leaving the page mid-race (a call, another app) pauses it. |
+| Fix | The tutorial card was off-centre on every screen: its fade-in animation overrode the centring transform. |
+
+Tested in the browser pane emulating 740×360 (landscape) and 375×812 (portrait) touch
+screens: simulated touches steered, climbed, boosted, braked, and drifted into a turbo. The
+keyboard version was re-checked and is unchanged. The author then played it on their own
+phone over Wi-Fi and reported that it works. **Not tested:** other phones, iPhone Safari
+(unless that was the phone), measured frame rate on phone GPUs, and audio on mobile.

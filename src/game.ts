@@ -18,6 +18,7 @@ import { GhostData, GhostPose, makePose, samplePose, timeAtProgress } from './si
 import { DEFAULT_PILOT, Pilot, PilotProfile } from './sim/pilot';
 import { InputFrame, RaceEvent, RaceSim } from './sim/race';
 import { ShowcaseData, buildShowcase } from './sim/showcase';
+import { TouchControls } from './ui/touch';
 import { GenCard, MapDot, ResultsData, UI } from './ui/ui';
 import { scatterFlora } from './world/flora';
 import { Layout, buildLayout } from './world/layout';
@@ -49,6 +50,9 @@ export class Game {
   readonly ui: UI;
   readonly audio = new AudioEngine();
   readonly input = new Input();
+  private readonly touchpad: TouchControls;
+  /** True when the player is using a touch screen: on-screen controls and touch wording are shown. */
+  private touchMode = false;
   private readonly particles = new Particles(2600);
   private readonly motes: Motes;
   private readonly lines = new SpeedLines();
@@ -131,9 +135,35 @@ export class Game {
 
     this.ui = new UI(uiRoot, { act: (a, arg) => this.act(a, arg), input: (n, v) => this.onInput(n, v) });
     this.ui.mapInit(this.track);
+    this.touchpad = new TouchControls(uiRoot, this.input.touch);
+    this.touchpad.onPause = () => this.act('pause');
     this.applySettings();
     this.input.onPress = (code, e) => this.onKey(code, e);
-    window.addEventListener('pointerdown', () => this.audio.unlock());
+    this.setTouchMode(window.matchMedia('(pointer: coarse)').matches);
+    window.addEventListener('pointerdown', (e) => {
+      this.audio.unlock();
+      if (e.pointerType === 'touch') this.setTouchMode(true);
+    }, { capture: true });
+    // iOS Safari only lets audio start from the end of a touch.
+    window.addEventListener('touchend', () => this.audio.unlock(), { passive: true });
+    // A tap or click on the title (or at the end of the showcase) does what "press any key" does.
+    window.addEventListener('click', (e) => {
+      if ((e.target as Element | null)?.closest?.('button, input, a, .touchpad')) return;
+      if (this.phase === 'title') {
+        this.audio.unlock();
+        this.audio.play('click');
+        this.toMenu(true);
+        this.goFullscreen();
+      } else if (this.phase === 'showcase' && this.sc?.ended) {
+        this.ui.caption(null);
+        this.sc = null;
+        this.startRace('echo');
+      }
+    });
+    // Leaving the page mid-race (a call, switching apps) pauses instead of crashing into a wall.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && (this.phase === 'racing' || this.phase === 'countdown')) this.act('pause');
+    });
     window.addEventListener('resize', () => this.stage.resize());
     this.perfOn = new URLSearchParams(location.search).has('perf');
 
@@ -363,8 +393,26 @@ export class Game {
   }
 
   // ===================================================================== input
+  private setTouchMode(on: boolean): void {
+    if (on === this.touchMode) return;
+    this.touchMode = on;
+    document.documentElement.classList.toggle('touch', on);
+  }
+
+  /** On phones, go full screen and hold landscape where the browser allows it (Android Chrome does; iPhone Safari does not). */
+  private goFullscreen(): void {
+    if (!this.touchMode || document.fullscreenElement) return;
+    const el = document.documentElement;
+    if (typeof el.requestFullscreen !== 'function') return;
+    el.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
+      .catch(() => {});
+  }
+
   private onKey(code: string, e?: KeyboardEvent): void {
     this.audio.unlock();
+    // A real game key means a keyboard is in use: hide the on-screen controls.
+    if (/^(Key|Arrow|Digit)|^(Space|Enter|Escape|ShiftLeft|ShiftRight)$/.test(code)) this.setTouchMode(false);
     if (code === 'F3') { this.perfOn = !this.perfOn; if (!this.perfOn) this.ui.perf(null); return; }
     switch (this.phase) {
       case 'title':
@@ -472,6 +520,9 @@ export class Game {
         this.toMenu();
         break;
       case 'showcase': this.startShowcase(); break;
+      case 'endShowcase':
+        if (this.phase === 'showcase') { this.ui.caption(null); this.ui.wipe(null); this.sc = null; this.toMenu(); }
+        break;
       case 'back':
         if (this.phase === 'memory') { const s = this.mem.sample; this.sc = null; this.toMenu(); if (s) this.show(this.latest); }
         else this.toMenu(true);
@@ -586,6 +637,8 @@ export class Game {
       case 'memory': this.updateMemory(dt); break;
       case 'showcase': this.updateShowcase(dt); break;
     }
+    const p = this.phase;
+    this.touchpad.setActive(this.touchMode && (p === 'countdown' || p === 'racing' || p === 'tutorial'));
     this.updateMorph(dt);
 
     // ---- hero bee
@@ -956,6 +1009,7 @@ export class Game {
       boostReady: b.nectar >= 34, boosting: b.boostT > 0 || b.turboT > 0, drift: b.driftCharge, tier: b.driftTier, drifting: b.drifting,
       pos, field: this.raceGhosts.length + 1, skim: b.skimming, wrongWay: b.wrongWay > 1,
     });
+    this.touchpad.hud(b.nectar >= 34, b.drifting, b.driftTier);
     if (this.hudT <= 0) {
       this.hudT = 0.05;
       this.ui.map2d(dots, sim.passable[LILY], this.shown.vines);
@@ -979,7 +1033,12 @@ export class Game {
     const steps = TUTORIAL;
     const i = this.tut.i;
     const s = steps[Math.min(i, steps.length - 1)];
-    this.ui.coach({ index: i, total: steps.length, title: s.title, text: s.text, keys: s.keys, done: i >= steps.length - 1 });
+    // Both wordings are rendered; the page shows the keyboard or the touch one (see .only-kb / .only-touch).
+    const both = (kb: string, touch: string): string => `<span class="only-kb">${kb}</span><span class="only-touch">${touch}</span>`;
+    this.ui.coach({
+      index: i, total: steps.length, title: s.title, text: both(s.text, s.touchText), keys: both(s.keys, s.touchKeys),
+      done: i >= steps.length - 1,
+    });
   }
 
   private updateTutorial(dt: number): void {
@@ -1201,7 +1260,7 @@ export class Game {
           this.raceGhosts = [];
           this.attract();
           this.phase = 'showcase';
-          this.ui.caption('Your turn.', 'Press any key to race in your own garden. Nothing here was pre-rendered.', '');
+          this.ui.caption('Your turn.', '<span class="only-kb">Press any key</span><span class="only-touch">Tap anywhere</span> to race in your own garden. Nothing here was pre-rendered.', '');
         }
         this.advance(dt, () => this.pilot!.input());
         this.rig.orbit(dt, this.hero.x, this.hero.y + 0.5, this.hero.z, 12, 3, this.hero.velYaw + Math.PI * 0.7, 48, 7);
@@ -1343,11 +1402,32 @@ const POSE_B = makePose();
 const TIER_COL: [number, number, number][] = [[2.2, 2.0, 1.4], [2.6, 1.8, 0.4], [2.8, 1.1, 0.3], [2.8, 0.7, 1.8]];
 
 const TUTORIAL = [
-  { title: 'Take off', text: 'Hold <b>W</b> to beat your wings and fly forward. Let go to coast.', keys: '<kbd>W</kbd> fly &nbsp;·&nbsp; <kbd>S</kbd> brake' },
-  { title: 'Steer', text: 'Weave left, then right. The flower walls are soft — brushing them only slows you down.', keys: '<kbd>A</kbd> <kbd>D</kbd> &nbsp;or&nbsp; <kbd>←</kbd> <kbd>→</kbd>' },
-  { title: 'Climb and dive', text: 'The corridor has height. Go right up to the top, then skim the ground.', keys: '<kbd>↑</kbd> climb &nbsp;·&nbsp; <kbd>↓</kbd> dive' },
-  { title: 'Harvest nectar', text: 'Fly through three glowing nectar blooms. They sit left or right, high or low — you cannot take them all.', keys: 'Watch the nectar bar fill' },
-  { title: 'Boost', text: 'Burn nectar for a burst of speed.', keys: '<kbd>F</kbd> &nbsp;or&nbsp; <kbd>Shift</kbd>' },
-  { title: 'Pollen drift', text: 'In a corner, hold <b>Space</b> while steering to slide. When the drift bar turns gold, let go for a turbo.', keys: 'hold <kbd>Space</kbd> + <kbd>A</kbd> / <kbd>D</kbd>, then release' },
-  { title: 'You are ready', text: 'In Echo Garden the world remembers every race: where you fly, what you harvest, what you neglect. Go and leave a mark.', keys: '<kbd>Enter</kbd> to race' },
+  {
+    title: 'Take off', text: 'Hold <b>W</b> to beat your wings and fly forward. Let go to coast.', keys: '<kbd>W</kbd> fly &nbsp;·&nbsp; <kbd>S</kbd> brake',
+    touchText: 'Your bee flies forward on its own. Hold <b>Brake</b> whenever you need to slow down.', touchKeys: 'Just watch it pick up speed',
+  },
+  {
+    title: 'Steer', text: 'Weave left, then right. The flower walls are soft — brushing them only slows you down.', keys: '<kbd>A</kbd> <kbd>D</kbd> &nbsp;or&nbsp; <kbd>←</kbd> <kbd>→</kbd>',
+    touchText: 'Put your left thumb down and drag: weave left, then right. The flower walls are soft — brushing them only slows you down.', touchKeys: 'Left stick: drag left and right',
+  },
+  {
+    title: 'Climb and dive', text: 'The corridor has height. Go right up to the top, then skim the ground.', keys: '<kbd>↑</kbd> climb &nbsp;·&nbsp; <kbd>↓</kbd> dive',
+    touchText: 'The corridor has height. Push the stick up to climb right to the top, then down to skim the ground.', touchKeys: 'Left stick: up to climb, down to dive',
+  },
+  {
+    title: 'Harvest nectar', text: 'Fly through three glowing nectar blooms. They sit left or right, high or low — you cannot take them all.', keys: 'Watch the nectar bar fill',
+    touchText: 'Fly through three glowing nectar blooms. They sit left or right, high or low — you cannot take them all.', touchKeys: 'Watch the nectar bar fill',
+  },
+  {
+    title: 'Boost', text: 'Burn nectar for a burst of speed.', keys: '<kbd>F</kbd> &nbsp;or&nbsp; <kbd>Shift</kbd>',
+    touchText: 'Burn nectar for a burst of speed.', touchKeys: 'Tap <b>Boost</b>',
+  },
+  {
+    title: 'Pollen drift', text: 'In a corner, hold <b>Space</b> while steering to slide. When the drift bar turns gold, let go for a turbo.', keys: 'hold <kbd>Space</kbd> + <kbd>A</kbd> / <kbd>D</kbd>, then release',
+    touchText: 'In a corner, hold <b>Drift</b> while steering to slide. When the drift bar turns gold, let go for a turbo.', touchKeys: 'Hold <b>Drift</b> + steer, then release',
+  },
+  {
+    title: 'You are ready', text: 'In Echo Garden the world remembers every race: where you fly, what you harvest, what you neglect. Go and leave a mark.', keys: '<kbd>Enter</kbd> to race',
+    touchText: 'In Echo Garden the world remembers every race: where you fly, what you harvest, what you neglect. Go and leave a mark.', touchKeys: 'The race starts in a moment',
+  },
 ];
